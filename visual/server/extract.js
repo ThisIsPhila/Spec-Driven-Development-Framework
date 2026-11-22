@@ -127,7 +127,7 @@ function extractSnapshot(projectRoot, worktrees = []) {
       const phase = extractPhase(phaseDir, phaseId, scope, phaseSddDir, hash, snapshot.account.headCommit);
       if (live) {
         phase.liveSource = { worktree: live.path, branch: live.branch };
-        snapshot.diagnostics.push({ type: 'info', message: `${phaseId} is read from the worktree on branch ${live.branch} (${live.path}); this checkout's copy is older.` });
+        snapshot.diagnostics.push({ type: 'info', message: `${phaseId} is read from the worktree on branch ${live.branch}; this checkout's copy is older.` });
       }
       snapshot.phases.push(phase);
     }

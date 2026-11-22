@@ -6,6 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { extractProject, listSiblingWorktrees } from '../server/extract.js';
 import { LocalProjectService } from '../server/service.js';
+import { portableSnapshot } from '../server/sync.js';
 
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const TASKS = (a, b) => `# Tasks\n\n- [${a}] **[T1.1]** First\n  - **Objective and requirements:** x\n\n- [${b}] **[T1.2]** Second\n  - **Objective and requirements:** y\n`;
@@ -38,6 +39,11 @@ test('an active phase is read from the worktree that has its feat/<phase> branch
     assert.equal(phase.liveSource.branch, 'feat/phase-001-demo');
     assert.equal(phase.liveSource.worktree, wt);
     assert.ok(snap.diagnostics.some(d => d.message.includes('read from the worktree')));
+    const portable = portableSnapshot(snap);
+    const portablePhase = portable.phases.find(p => p.id === phase.id);
+    assert.deepEqual(portablePhase.liveSource, { worktree: '', branch: 'feat/phase-001-demo' });
+    assert.ok(!JSON.stringify(portable).includes(wt), 'portable payload excludes the worktree location');
+    assert.equal(phase.liveSource.worktree, wt, 'local view retains the worktree location');
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }

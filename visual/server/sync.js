@@ -6,7 +6,7 @@ export function portableSnapshot(snapshot) {
     if (key === 'projectRoot') return undefined;
     if (Array.isArray(value)) return value.map(item => visit(item));
     if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k,v]) => [k, visit(v,k)]).filter(([,v]) => v !== undefined));
-    if (key === 'path' && typeof value === 'string') {
+    if ((key === 'path' || key === 'worktree') && typeof value === 'string') {
       const relative = path.relative(root, value);
       return relative.startsWith('..') || path.isAbsolute(relative) ? '' : relative.split(path.sep).join('/');
     }

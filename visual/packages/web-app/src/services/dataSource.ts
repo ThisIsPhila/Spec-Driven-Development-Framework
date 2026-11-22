@@ -134,8 +134,6 @@ export async function saveImportedProject(snapshot: ProjectSnapshot): Promise<{
 }> {
   const cloudSummary = await syncSnapshotToCloud(snapshot);
   if (cloudSummary) {
-    // Also cache locally in browser for fast offline reload
-    await saveBrowserProject(snapshot, 'browser');
     return { summary: cloudSummary, persistedTo: 'cloud' };
   }
   const browserSummary = await saveBrowserProject(snapshot, 'browser');
