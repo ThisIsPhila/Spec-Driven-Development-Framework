@@ -1,9 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm --prefix packages/web-app install && npm --prefix packages/web-app run build",
+  "installCommand": "npm ci && npm ci --prefix packages/web-app",
+  "buildCommand": "npm run build:app",
   "outputDirectory": "packages/web-app/dist",
   "rewrites": [
-    { "source": "/api/cloud/(.*)", "destination": "/packages/cloud-api/api/cloud/$1" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

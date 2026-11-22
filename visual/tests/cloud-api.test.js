@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import handler from '../packages/cloud-api/api/cloud/sync.js';
-import importHandler, { importGitHubSdd, parseGitHubRepoInput } from '../packages/cloud-api/api/cloud/import-github.js';
+import handler from '../api/cloud/sync.js';
+import importHandler from '../api/cloud/import-github.js';
+import { importGitHubSdd, parseGitHubRepoInput } from '../packages/cloud-api/api/cloud/import-github.js';
 
 function mockRes() {
   const out = { statusCode: 200, body: null };
