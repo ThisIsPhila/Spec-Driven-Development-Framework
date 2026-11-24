@@ -110,7 +110,7 @@ export function LandingView({
 
             <button
               type="button"
-              onClick={cloudUserEmail && hasProjects ? onReturnToWorkspace : onOpenAuth}
+              onClick={onOpenAuth}
               className="inline-flex items-center gap-2 px-4 py-3 text-[13px] font-medium cursor-pointer sdd-rule-all"
               style={{ color: 'var(--ink)', backgroundColor: 'transparent' }}
             >

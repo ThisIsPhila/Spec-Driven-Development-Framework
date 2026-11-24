@@ -27,11 +27,30 @@ test('Landing page renders without CLI commands, launches interactive demo, impo
   try {
     await page.goto(info.url, { waitUntil: 'networkidle' });
 
-    // 1. Editorial Product Landing Page shown by default
+    // 1. Default Demo workspace is available immediately without signing in or running CLI
+    await expect(page.getByRole('heading', { name: /Cloud Billing Service \(Demo\)/i })).toBeVisible();
+
+    // Check Telemetry in default Demo
+    await page.getByRole('button', { name: /03\s*Agent Telemetry/i }).first().click();
+    await expect(page.getByRole('heading', { name: /Agent & Cost Telemetry/i })).toBeVisible();
+    await expect(page.getByText('claude-sonnet-5.5').first()).toBeVisible();
+
+    // Control Panel / Auth drawer is easy to open from workspace
+    await page.getByRole('button', { name: /Control panel/i }).click();
+    await expect(page.getByRole('heading', { name: /Workspace, Theme & Cloud/i })).toBeVisible();
+    await page.getByRole('button', { name: /Close control panel/i }).click();
+
+    // 2. Top-left SDD brand button opens LandingView
+    await page.getByRole('button', { name: /SDD Home/i }).click();
     await expect(page.getByRole('heading', { name: /Specs before code/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Try Interactive Demo/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Connect Project/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Sign In \/ Create Cloud Account/i })).toBeVisible();
+
+    // Control Panel / Auth drawer is easy to open from landing page
+    await page.getByRole('button', { name: /Sign In \/ Create Cloud Account/i }).click();
+    await expect(page.getByRole('heading', { name: /Workspace, Theme & Cloud/i })).toBeVisible();
+    await page.getByRole('button', { name: /Close control panel/i }).click();
 
     // Local CLI disclosure starts collapsed
     const cliToggle = page.getByRole('button', { name: /Local CLI \(Optional/i });
@@ -47,17 +66,12 @@ test('Landing page renders without CLI commands, launches interactive demo, impo
       expect(overflow, `LandingView horizontal overflow at ${width}px`).toBeLessThanOrEqual(1);
     }
 
-    // 2. Launch Interactive Demo (zero CLI)
+    // 3. Launch Interactive Demo from LandingView
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.getByRole('button', { name: /Try Interactive Demo/i }).click();
     await expect(page.getByRole('heading', { name: /Cloud Billing Service \(Demo\)/i })).toBeVisible();
 
-    // Check Telemetry & Phases in Demo
-    await page.getByRole('button', { name: /03\s*Agent Telemetry/i }).first().click();
-    await expect(page.getByRole('heading', { name: /Agent & Cost Telemetry/i })).toBeVisible();
-    await expect(page.getByText('claude-sonnet-5.5').first()).toBeVisible();
-
-    // 3. Top-left SDD brand button returns to LandingView
+    // Return to LandingView and open Connect Project modal
     await page.getByRole('button', { name: /SDD Home/i }).click();
     await expect(page.getByRole('heading', { name: /Specs before code/i })).toBeVisible();
 
@@ -80,6 +94,12 @@ test('Landing page renders without CLI commands, launches interactive demo, impo
     // Persists across reload via IndexedDB/localStorage
     await page.reload({ waitUntil: 'networkidle' });
     await expect(page.getByRole('heading', { name: path.basename(tempRepo) })).toBeVisible();
+
+    // Demo project remains available as a separate project in switcher
+    await page.getByRole('button', { name: /Control panel/i }).click();
+    await expect(page.getByRole('button', { name: /Cloud Billing Service \(Demo\)/i })).toBeVisible();
+    await page.getByRole('button', { name: /Cloud Billing Service \(Demo\)/i }).click();
+    await expect(page.getByRole('heading', { name: /Cloud Billing Service \(Demo\)/i })).toBeVisible();
 
     expect(consoleErrors).toEqual([]);
   } finally {

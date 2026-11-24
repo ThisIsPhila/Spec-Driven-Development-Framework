@@ -42,6 +42,7 @@ function WorkspaceApp() {
   const projectListRequest = useRef(0);
   const snapshotRequest = useRef(0);
   const cloudAccessVersion = useRef(0);
+  const userPickedDemo = useRef(false);
 
   const snapshot = loadedSnapshot
     && loadedSnapshot.project.id === activeProject?.id
@@ -66,20 +67,21 @@ function WorkspaceApp() {
     ]);
     if (projectListRequest.current !== request) return;
     setCloudUserEmail(email);
-    const combined = [...localList, ...cloudList, ...browserList];
+    // The demo is always present as its own project, listed after real projects,
+    // and is the default view when the user has no projects of their own.
+    const combined = [...localList, ...cloudList, ...browserList, DEMO_PROJECT_SUMMARY];
     const newCloudProject = cloudList.find((project) => project.id === selectCloudId);
     setProjects(combined);
     setActiveProject((prev) => {
       if (newCloudProject) return newCloudProject;
-      if (prev?.source === 'demo') return prev;
+      if (prev?.source === 'demo') {
+        // Once real projects exist, prefer the first one over the default demo.
+        return combined.length > 1 && !userPickedDemo.current ? combined[0] : prev;
+      }
       if (prev && combined.some((p) => p.id === prev.id && p.source === prev.source)) return prev;
       return combined[0] || null;
     });
     if (newCloudProject) setShowLanding(false);
-    if (combined.length === 0) {
-      setShowLanding(true);
-      setLoading(false);
-    }
   }, []);
 
   const loadSnapshot = useCallback(async (proj: ProjectSummary | null) => {
@@ -109,7 +111,11 @@ function WorkspaceApp() {
         setError(`Could not load snapshot for ${proj.name}.`);
       } else {
         setLoadedSnapshot({ project: proj, data });
-        setSelectedPhaseId((prev) => prev || data.activePhaseId || data.phases[0]?.id || null);
+        setSelectedPhaseId((prev) =>
+          prev && data.phases.some((p) => p.id === prev)
+            ? prev
+            : data.activePhaseId || data.phases[0]?.id || null,
+        );
       }
     } catch (err) {
       if (isCurrent()) {
@@ -127,17 +133,33 @@ function WorkspaceApp() {
   useEffect(() => {
     const sb = getSupabaseClient();
     if (!sb) return;
-    const { data: { subscription } } = sb.auth.onAuthStateChange((event) => {
-      if (event !== 'SIGNED_OUT') return;
-      ++projectListRequest.current;
-      ++cloudAccessVersion.current;
-      setCloudUserEmail(null);
-      setProjects((prev) => prev.filter((project) => project.source !== 'cloud'));
-      setActiveProject((prev) => prev?.source === 'cloud' ? null : prev);
-      setLoadedSnapshot((prev) => prev?.project.source === 'cloud' ? null : prev);
+    const { data: { subscription } } = sb.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        ++projectListRequest.current;
+        ++cloudAccessVersion.current;
+        userPickedDemo.current = false;
+        setCloudUserEmail(null);
+        setProjects((prev) => {
+          const nonCloud = prev.filter((project) => project.source !== 'cloud');
+          return nonCloud.some((p) => p.source === 'demo')
+            ? nonCloud
+            : [...nonCloud, DEMO_PROJECT_SUMMARY];
+        });
+        setActiveProject((prev) => (prev && prev.source !== 'cloud' ? prev : DEMO_PROJECT_SUMMARY));
+        setLoadedSnapshot((prev) => (prev?.project.source === 'cloud' ? null : prev));
+        void loadProjects();
+        return;
+      }
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        ++cloudAccessVersion.current;
+        if (session?.user?.email) {
+          setCloudUserEmail(session.user.email);
+        }
+        void loadProjects();
+      }
     });
     return () => subscription.unsubscribe();
-  }, []);
+  }, [loadProjects]);
 
   useEffect(() => {
     loadSnapshot(activeProject);
@@ -164,6 +186,7 @@ function WorkspaceApp() {
   };
 
   const handleLaunchDemo = () => {
+    userPickedDemo.current = true;
     setError(null);
     setProjects((prev) =>
       prev.some((p) => p.source === 'demo' && p.id === DEMO_PROJECT_SUMMARY.id)
@@ -182,6 +205,7 @@ function WorkspaceApp() {
     summary: ProjectSummary,
     importedSnapshot: ProjectSnapshot,
   ) => {
+    userPickedDemo.current = false;
     setError(null);
     if (summary.source === 'cloud') {
       setSelectedPhaseId(null);
@@ -202,6 +226,7 @@ function WorkspaceApp() {
   };
 
   const handleSelectProject = (p: ProjectSummary) => {
+    userPickedDemo.current = p.source === 'demo';
     setActiveProject(p);
     setSelectedPhaseId(null);
     setShowLanding(false);
@@ -221,6 +246,7 @@ function WorkspaceApp() {
         onSetDrawerOpen={setDrawerOpen}
         projects={projects}
         activeProjectId={activeProject?.id ?? null}
+        activeProjectSource={activeProject?.source ?? null}
         onSelectProject={handleSelectProject}
         sseConnected={sseConnected}
         cloudUserEmail={cloudUserEmail}
