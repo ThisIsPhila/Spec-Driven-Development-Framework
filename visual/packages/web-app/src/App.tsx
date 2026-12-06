@@ -3,6 +3,7 @@ import { RefreshCw, AlertTriangle } from 'lucide-react';
 import type { ProjectSnapshot, ProjectSummary } from '@sdd/contracts';
 import { ThemeProvider } from './theme/ThemeProvider';
 import { Masthead, type NavSection } from './components/Masthead';
+import { CloudAuthForm } from './components/CloudAuthForm';
 import { ConnectProjectModal } from './components/ConnectProjectModal';
 import { LandingView } from './views/LandingView';
 import { OverviewView } from './views/OverviewView';
@@ -21,6 +22,13 @@ import {
   listBrowserProjects,
 } from './services/dataSource';
 
+type Screen = '/' | '/signin' | '/workspace' | '/demo';
+
+function readScreen(): Screen {
+  const path = window.location.pathname.replace(/\/$/, '');
+  return path === '/signin' || path === '/workspace' || path === '/demo' ? path : '/';
+}
+
 interface LoadedSnapshot {
   project: ProjectSummary;
   data: ProjectSnapshot;
@@ -36,7 +44,20 @@ function WorkspaceApp() {
   const [error, setError] = useState<string | null>(null);
   const [sseConnected, setSseConnected] = useState(false);
   const [cloudUserEmail, setCloudUserEmail] = useState<string | null>(null);
-  const [showLanding, setShowLanding] = useState(false);
+  const [screen, setScreen] = useState(readScreen);
+  const firstLoad = useRef(true);
+  const showLanding = screen === '/';
+  const navigate = useCallback((next: Screen, replace = false) => {
+    if (readScreen() !== next) {
+      window.history[replace ? 'replaceState' : 'pushState'](null, '', next);
+    }
+    setScreen(next);
+  }, []);
+  useEffect(() => {
+    const onPopState = () => setScreen(readScreen());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [connectOpen, setConnectOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const projectListRequest = useRef(0);
@@ -79,14 +100,17 @@ function WorkspaceApp() {
         return combined.length > 1 && !userPickedDemo.current ? combined[0] : prev;
       }
       if (prev && combined.some((p) => p.id === prev.id && p.source === prev.source)) return prev;
-      return combined[0] || null;
+      return localList[0] ?? cloudList[0] ?? browserList[0] ?? null;
     });
-    if (newCloudProject) setShowLanding(false);
-  }, []);
+    if (!localList.length && !cloudList.length && !browserList.length) setLoading(false);
+    if (firstLoad.current && localList.length && readScreen() === '/') navigate('/workspace', true);
+    firstLoad.current = false;
+    if (newCloudProject) navigate('/workspace');
+  }, [navigate]);
 
   const loadSnapshot = useCallback(async (proj: ProjectSummary | null) => {
     const request = ++snapshotRequest.current;
-    if (!proj) return;
+    if (!proj) { setLoading(false); return; }
     const cloudVersion = cloudAccessVersion.current;
     const isCurrent = () => snapshotRequest.current === request
       && (proj.source !== 'cloud' || cloudAccessVersion.current === cloudVersion);
@@ -147,7 +171,7 @@ function WorkspaceApp() {
         });
         setActiveProject((prev) => (prev && prev.source !== 'cloud' ? prev : DEMO_PROJECT_SUMMARY));
         setLoadedSnapshot((prev) => (prev?.project.source === 'cloud' ? null : prev));
-        void loadProjects();
+        window.setTimeout(() => void loadProjects(), 0);
         return;
       }
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
@@ -155,7 +179,7 @@ function WorkspaceApp() {
         if (session?.user?.email) {
           setCloudUserEmail(session.user.email);
         }
-        void loadProjects();
+        window.setTimeout(() => void loadProjects(), 0);
       }
     });
     return () => subscription.unsubscribe();
@@ -197,7 +221,7 @@ function WorkspaceApp() {
     setLoadedSnapshot({ project: DEMO_PROJECT_SUMMARY, data: DEMO_PROJECT_SNAPSHOT });
     setSelectedPhaseId(DEMO_PROJECT_SNAPSHOT.activePhaseId);
     setSection('overview');
-    setShowLanding(false);
+    navigate('/workspace');
     setLoading(false);
   };
 
@@ -221,7 +245,7 @@ function WorkspaceApp() {
     setLoadedSnapshot({ project: summary, data: importedSnapshot });
     setSelectedPhaseId(importedSnapshot.activePhaseId || importedSnapshot.phases[0]?.id || null);
     setSection('overview');
-    setShowLanding(false);
+    navigate('/workspace');
     setLoading(false);
   };
 
@@ -229,10 +253,10 @@ function WorkspaceApp() {
     userPickedDemo.current = p.source === 'demo';
     setActiveProject(p);
     setSelectedPhaseId(null);
-    setShowLanding(false);
+    navigate('/workspace');
   };
 
-  const showWorkspace = !showLanding && Boolean(snapshot);
+  const showWorkspace = screen === '/workspace' && Boolean(snapshot);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -240,7 +264,7 @@ function WorkspaceApp() {
         activeSection={section}
         onSelectSection={setSection}
         showLanding={!showWorkspace}
-        onOpenLanding={() => setShowLanding(true)}
+        onOpenLanding={() => navigate('/')}
         onOpenConnect={() => setConnectOpen(true)}
         drawerOpen={drawerOpen}
         onSetDrawerOpen={setDrawerOpen}
@@ -273,19 +297,35 @@ function WorkspaceApp() {
           </div>
         )}
 
-        {loading && !snapshot && !showLanding ? (
+        {screen === '/signin' ? (
+          <section className="max-w-lg mx-auto mt-14 sdd-surface p-6 sm:p-8">
+            <h1 className="text-3xl font-semibold mb-5">Sign in to SDD Workspace</h1>
+            {cloudUserEmail ? (
+              <button type="button" className="sdd-rule-all px-4 py-2" onClick={() => navigate('/workspace')}>Open workspace</button>
+            ) : (
+              <CloudAuthForm onSignedIn={() => { navigate('/workspace'); void loadProjects(); }} />
+            )}
+            <button type="button" className="mt-6 underline" onClick={() => navigate('/')}>Back to home</button>
+          </section>
+        ) : screen === '/workspace' && loading && !snapshot ? (
           <div className="py-20 text-center font-mono-sdd text-[13px]" style={{ color: 'var(--ink-3)' }}>
             Loading SDD workspace snapshot...
           </div>
-        ) : !showWorkspace ? (
+        ) : showLanding ? (
           <LandingView
             onLaunchDemo={handleLaunchDemo}
             onOpenConnect={() => setConnectOpen(true)}
-            onOpenAuth={() => setDrawerOpen(true)}
+            onOpenAuth={() => navigate(cloudUserEmail ? '/workspace' : '/signin')}
             cloudUserEmail={cloudUserEmail}
             hasProjects={Boolean(snapshot)}
-            onReturnToWorkspace={() => setShowLanding(false)}
+            onReturnToWorkspace={() => navigate('/workspace')}
           />
+        ) : !showWorkspace ? (
+          <section className="mt-12 sdd-surface p-6">
+            <h1 className="text-2xl font-semibold">Connect your first project</h1>
+            <p className="my-3">Import a folder snapshot or launch the local companion to follow a running project.</p>
+            <button type="button" className="sdd-rule-all px-4 py-2" onClick={() => setConnectOpen(true)}>Connect project</button>
+          </section>
         ) : (
           snapshot && (
             <>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   SlidersHorizontal,
   X,
@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 import type { ProjectSummary } from '@sdd/contracts';
 import { THEMES, useTheme } from '../theme/ThemeProvider';
-import { isCloudConfigured, resendVerification, signInCloud, signOutCloud, signUpCloud } from '../services/dataSource';
+import { signOutCloud } from '../services/dataSource';
+import { CloudAuthForm } from './CloudAuthForm';
 
 export type NavSection = 'overview' | 'phases' | 'telemetry' | 'governance' | 'skills';
 
@@ -86,49 +87,9 @@ export function Masthead({
   onAuthChange,
 }: MastheadProps) {
   const { theme, setTheme } = useTheme();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
-  const [authMessage, setAuthMessage] = useState<string | null>(null);
-  const [authBusy, setAuthBusy] = useState(false);
-  const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(null);
-
   const activeProject = projects.find((p) =>
     p.id === activeProjectId && (!activeProjectSource || p.source === activeProjectSource),
   ) || projects[0] || null;
-
-  const handleAuthSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmedEmail = email.trim();
-    setAuthBusy(true);
-    setAuthMessage(null);
-    const fn = authMode === 'signin' ? signInCloud : signUpCloud;
-    const res = await fn(trimmedEmail, password);
-    setAuthBusy(false);
-    if (res.needsVerification) {
-      setPendingVerifyEmail(trimmedEmail);
-      setAuthMessage(res.error ?? `Verification email sent to ${trimmedEmail}. Open the link in it, then sign in.`);
-      setPassword('');
-      return;
-    }
-    if (res.error) {
-      setAuthMessage(res.error);
-    } else {
-      setPendingVerifyEmail(null);
-      setAuthMessage('Signed in.');
-      setEmail('');
-      setPassword('');
-      onAuthChange();
-    }
-  };
-
-  const handleResend = async () => {
-    if (!pendingVerifyEmail) return;
-    setAuthBusy(true);
-    const err = await resendVerification(pendingVerifyEmail);
-    setAuthBusy(false);
-    setAuthMessage(err ?? `Verification email re-sent to ${pendingVerifyEmail}.`);
-  };
 
   return (
     <>
@@ -384,8 +345,6 @@ export function Masthead({
                     type="button"
                     onClick={async () => {
                       await signOutCloud();
-                      setAuthMessage(null);
-                      setPendingVerifyEmail(null);
                       onAuthChange();
                     }}
                     className="self-start px-3 py-1.5 text-[12px] font-mono-sdd uppercase cursor-pointer sdd-rule-all"
@@ -393,90 +352,8 @@ export function Masthead({
                     Sign out
                   </button>
                 </div>
-              ) : !isCloudConfigured() ? (
-                <div className="p-3 sdd-rule-all text-[12px]" style={{ backgroundColor: 'var(--paper)', color: 'var(--ink-2)' }}>
-                  Running in <strong>Local &amp; Browser-First Mode</strong>. Configure{' '}
-                  <code className="font-mono-sdd">VITE_SUPABASE_URL</code> and{' '}
-                  <code className="font-mono-sdd">VITE_SUPABASE_ANON_KEY</code> (see{' '}
-                  <code className="font-mono-sdd">.env.example</code>) to enable multi-device cloud account sync.
-                </div>
               ) : (
-                <form onSubmit={handleAuthSubmit} className="flex flex-col gap-2.5">
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode('signin');
-                        setAuthMessage(null);
-                      }}
-                      className="flex-1 py-1.5 text-[12px] font-mono-sdd uppercase cursor-pointer"
-                      style={{
-                        border: '1px solid var(--ink)',
-                        backgroundColor: authMode === 'signin' ? 'var(--ink)' : 'transparent',
-                        color: authMode === 'signin' ? 'var(--paper)' : 'var(--ink)',
-                      }}
-                    >
-                      Sign in
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode('signup');
-                        setAuthMessage(null);
-                      }}
-                      className="flex-1 py-1.5 text-[12px] font-mono-sdd uppercase cursor-pointer"
-                      style={{
-                        border: '1px solid var(--ink)',
-                        backgroundColor: authMode === 'signup' ? 'var(--ink)' : 'transparent',
-                        color: authMode === 'signup' ? 'var(--paper)' : 'var(--ink)',
-                      }}
-                    >
-                      Create account
-                    </button>
-                  </div>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@domain.com"
-                    className="px-3 py-2 text-[13px] sdd-rule-all"
-                    style={{ backgroundColor: 'var(--paper)', color: 'var(--ink)' }}
-                  />
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Password (min 8 chars)"
-                    className="px-3 py-2 text-[13px] sdd-rule-all"
-                    style={{ backgroundColor: 'var(--paper)', color: 'var(--ink)' }}
-                  />
-                  <button
-                    type="submit"
-                    disabled={authBusy}
-                    className="py-2 text-[12px] font-mono-sdd uppercase tracking-wide cursor-pointer"
-                    style={{ backgroundColor: 'var(--accent)', color: '#FFFFFF' }}
-                  >
-                    {authBusy ? 'Working...' : authMode === 'signin' ? 'Sign in to Cloud' : 'Create Cloud Account'}
-                  </button>
-                  {authMessage && (
-                    <div className="text-[12px] font-mono-sdd" style={{ color: 'var(--accent)' }}>
-                      {authMessage}
-                    </div>
-                  )}
-                  {pendingVerifyEmail && (
-                    <button
-                      type="button"
-                      onClick={handleResend}
-                      disabled={authBusy}
-                      className="self-start px-3 py-1.5 text-[12px] font-mono-sdd uppercase cursor-pointer sdd-rule-all"
-                    >
-                      Resend verification email
-                    </button>
-                  )}
-                </form>
+                <CloudAuthForm onSignedIn={onAuthChange} />
               )}
             </section>
           </div>
