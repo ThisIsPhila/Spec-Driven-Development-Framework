@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import type { ProjectSummary } from '@sdd/contracts';
 import { THEMES, useTheme } from '../theme/ThemeProvider';
-import { isCloudConfigured, signInCloud, signOutCloud, signUpCloud } from '../services/dataSource';
+import { isCloudConfigured, resendVerification, signInCloud, signOutCloud, signUpCloud } from '../services/dataSource';
 
 export type NavSection = 'overview' | 'phases' | 'telemetry' | 'governance' | 'skills';
 
@@ -33,6 +33,7 @@ interface MastheadProps {
   onSetDrawerOpen: (open: boolean) => void;
   projects: ProjectSummary[];
   activeProjectId: string | null;
+  activeProjectSource?: ProjectSummary['source'] | null;
   onSelectProject: (p: ProjectSummary) => void;
   sseConnected: boolean;
   cloudUserEmail: string | null;
@@ -78,6 +79,7 @@ export function Masthead({
   onSetDrawerOpen,
   projects,
   activeProjectId,
+  activeProjectSource,
   onSelectProject,
   sseConnected,
   cloudUserEmail,
@@ -89,24 +91,43 @@ export function Masthead({
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(null);
 
-  const activeProject = projects.find((p) => p.id === activeProjectId) || projects[0] || null;
+  const activeProject = projects.find((p) =>
+    p.id === activeProjectId && (!activeProjectSource || p.source === activeProjectSource),
+  ) || projects[0] || null;
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedEmail = email.trim();
     setAuthBusy(true);
     setAuthMessage(null);
     const fn = authMode === 'signin' ? signInCloud : signUpCloud;
-    const res = await fn(email, password);
+    const res = await fn(trimmedEmail, password);
     setAuthBusy(false);
+    if (res.needsVerification) {
+      setPendingVerifyEmail(trimmedEmail);
+      setAuthMessage(res.error ?? `Verification email sent to ${trimmedEmail}. Open the link in it, then sign in.`);
+      setPassword('');
+      return;
+    }
     if (res.error) {
       setAuthMessage(res.error);
     } else {
-      setAuthMessage(authMode === 'signup' ? 'Account created. Check email if confirmation is enabled.' : 'Signed in.');
+      setPendingVerifyEmail(null);
+      setAuthMessage('Signed in.');
       setEmail('');
       setPassword('');
       onAuthChange();
     }
+  };
+
+  const handleResend = async () => {
+    if (!pendingVerifyEmail) return;
+    setAuthBusy(true);
+    const err = await resendVerification(pendingVerifyEmail);
+    setAuthBusy(false);
+    setAuthMessage(err ?? `Verification email re-sent to ${pendingVerifyEmail}.`);
   };
 
   return (
@@ -221,10 +242,15 @@ export function Masthead({
 
       {/* Slide-over Control Panel Drawer */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end" style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}>
+        <div
+          className="fixed inset-0 z-50 flex justify-end"
+          style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}
+          onClick={() => onSetDrawerOpen(false)}
+        >
           <div
             className="w-full max-w-md h-full overflow-y-auto p-6 flex flex-col gap-6"
             style={{ backgroundColor: 'var(--paper-raised)', color: 'var(--ink)', borderLeft: '1px solid var(--rule)' }}
+            onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 sdd-rule-b">
               <div>
@@ -358,6 +384,8 @@ export function Masthead({
                     type="button"
                     onClick={async () => {
                       await signOutCloud();
+                      setAuthMessage(null);
+                      setPendingVerifyEmail(null);
                       onAuthChange();
                     }}
                     className="self-start px-3 py-1.5 text-[12px] font-mono-sdd uppercase cursor-pointer sdd-rule-all"
@@ -377,7 +405,10 @@ export function Masthead({
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={() => setAuthMode('signin')}
+                      onClick={() => {
+                        setAuthMode('signin');
+                        setAuthMessage(null);
+                      }}
                       className="flex-1 py-1.5 text-[12px] font-mono-sdd uppercase cursor-pointer"
                       style={{
                         border: '1px solid var(--ink)',
@@ -389,7 +420,10 @@ export function Masthead({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setAuthMode('signup')}
+                      onClick={() => {
+                        setAuthMode('signup');
+                        setAuthMessage(null);
+                      }}
                       className="flex-1 py-1.5 text-[12px] font-mono-sdd uppercase cursor-pointer"
                       style={{
                         border: '1px solid var(--ink)',
@@ -431,6 +465,16 @@ export function Masthead({
                     <div className="text-[12px] font-mono-sdd" style={{ color: 'var(--accent)' }}>
                       {authMessage}
                     </div>
+                  )}
+                  {pendingVerifyEmail && (
+                    <button
+                      type="button"
+                      onClick={handleResend}
+                      disabled={authBusy}
+                      className="self-start px-3 py-1.5 text-[12px] font-mono-sdd uppercase cursor-pointer sdd-rule-all"
+                    >
+                      Resend verification email
+                    </button>
                   )}
                 </form>
               )}

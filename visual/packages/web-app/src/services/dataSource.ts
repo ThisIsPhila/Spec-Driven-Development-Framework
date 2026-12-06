@@ -134,8 +134,6 @@ export async function saveImportedProject(snapshot: ProjectSnapshot): Promise<{
 }> {
   const cloudSummary = await syncSnapshotToCloud(snapshot);
   if (cloudSummary) {
-    // Also cache locally in browser for fast offline reload
-    await saveBrowserProject(snapshot, 'browser');
     return { summary: cloudSummary, persistedTo: 'cloud' };
   }
   const browserSummary = await saveBrowserProject(snapshot, 'browser');
@@ -144,18 +142,53 @@ export async function saveImportedProject(snapshot: ProjectSnapshot): Promise<{
 
 export { listBrowserProjects, getBrowserSnapshot };
 
-export async function signInCloud(email: string, password: string): Promise<{ user: User | null; error: string | null }> {
+export interface AuthResult {
+  user: User | null;
+  error: string | null;
+  /** Sign-up succeeded but the email must be verified before a session exists. */
+  needsVerification?: boolean;
+}
+
+export async function signInCloud(email: string, password: string): Promise<AuthResult> {
   const sb = getSupabaseClient();
   if (!sb) return { user: null, error: 'Supabase cloud credentials are not configured in this build.' };
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
-  return { user: data.user ?? null, error: error?.message ?? null };
+  if (error) {
+    const unconfirmed = /not confirmed/i.test(error.message);
+    return {
+      user: null,
+      error: unconfirmed ? 'Email not verified yet. Open the link we sent you, or resend it below.' : error.message,
+      needsVerification: unconfirmed,
+    };
+  }
+  return { user: data.user ?? null, error: null };
 }
 
-export async function signUpCloud(email: string, password: string): Promise<{ user: User | null; error: string | null }> {
+export async function signUpCloud(email: string, password: string): Promise<AuthResult> {
   const sb = getSupabaseClient();
   if (!sb) return { user: null, error: 'Supabase cloud credentials are not configured in this build.' };
-  const { data, error } = await sb.auth.signUp({ email, password });
-  return { user: data.user ?? null, error: error?.message ?? null };
+  const { data, error } = await sb.auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: window.location.origin },
+  });
+  if (error) return { user: null, error: error.message };
+  // With email confirmation on, Supabase returns a user but no session.
+  // An obfuscated duplicate returns a user with an empty identities list.
+  const duplicate = Array.isArray(data.user?.identities) && data.user.identities.length === 0;
+  if (duplicate) return { user: null, error: 'An account with this email already exists. Sign in instead.' };
+  return { user: data.user ?? null, error: null, needsVerification: !data.session };
+}
+
+export async function resendVerification(email: string): Promise<string | null> {
+  const sb = getSupabaseClient();
+  if (!sb) return 'Supabase cloud credentials are not configured in this build.';
+  const { error } = await sb.auth.resend({
+    type: 'signup',
+    email,
+    options: { emailRedirectTo: window.location.origin },
+  });
+  return error?.message ?? null;
 }
 
 export async function signOutCloud(): Promise<void> {
