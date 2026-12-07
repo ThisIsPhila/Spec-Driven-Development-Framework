@@ -3,7 +3,6 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGri
 import { Activity, AlertCircle, ArrowRight, Bot, CheckCircle2, Clock, GitBranch, Layers, Sparkles } from 'lucide-react';
 import type { PhaseRecord, ProjectSnapshot } from '@sdd/contracts';
 import { KpiStrip } from '../components/KpiStrip';
-import { DataTableToggle } from '../components/DataTableToggle';
 import type { NavSection } from '../components/Masthead';
 
 type MatrixFilter = 'all' | 'done' | 'doing' | 'todo';
@@ -198,29 +197,57 @@ export function OverviewView({ snapshot, onOpenPhase, onNavigate }: OverviewView
               </div>
             </div>
 
-            <div className="p-4 sdd-surface min-h-[156px]" aria-label="Task execution unit matrix">
-              <div className="flex flex-wrap gap-1.5">
-                {filteredTasks.map((t, idx) => (
-                  <button
-                    key={`${t.phase}-${t.id}-${idx}`}
-                    type="button"
-                    onMouseEnter={() => setHovered(t)}
-                    onFocus={() => setHovered(t)}
-                    onClick={() => onOpenPhase(t.phase)}
-                    title={`${t.phase} · ${t.id}: ${t.title} (${t.status})`}
-                    className="w-4 h-4 cursor-pointer transition-transform hover:scale-125 focus:scale-125"
-                    style={{ backgroundColor: statusColor(t.status) }}
-                  />
-                ))}
-                {filteredTasks.length === 0 && (
-                  <div className="text-[13px]" style={{ color: 'var(--ink-3)' }}>
-                    No tasks match filter “{filter}”.
+            <div className="p-3 sdd-surface max-h-[260px] overflow-y-auto flex flex-col gap-2" aria-label="Task execution unit matrix">
+              {snapshot.phases.map((p) => {
+                const phaseTasks = (p.tasks || []).filter((t) => filter === 'all' || t.status === filter);
+                if (phaseTasks.length === 0) return null;
+                const shortLabel = p.id.replace(/^phase-0*(\d+)-.*/, 'P$1');
+                return (
+                  <div
+                    key={p.id}
+                    className="flex items-center gap-3 py-1.5 px-2"
+                    style={{ borderBottom: '1px solid color-mix(in srgb, var(--rule) 55%, transparent)' }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onOpenPhase(p.id)}
+                      title={p.name}
+                      className="font-mono-sdd text-[11px] font-semibold w-10 shrink-0 text-left cursor-pointer hover:underline"
+                      style={{ color: p.id === snapshot.activePhaseId ? 'var(--accent)' : 'var(--ink-2)' }}
+                    >
+                      {shortLabel}
+                    </button>
+                    <div className="flex flex-wrap gap-1.5 flex-1 min-w-0">
+                      {phaseTasks.map((t, idx) => (
+                        <button
+                          key={`${p.id}-${t.id}-${idx}`}
+                          type="button"
+                          onMouseEnter={() => setHovered({ phase: p.id, id: t.id, title: t.title, status: t.status })}
+                          onFocus={() => setHovered({ phase: p.id, id: t.id, title: t.title, status: t.status })}
+                          onClick={() => onOpenPhase(p.id)}
+                          title={`${p.id} · ${t.id}: ${t.title} (${t.status})`}
+                          className="w-4 h-4 cursor-pointer transition-transform hover:scale-125 focus:scale-125"
+                          style={{ backgroundColor: statusColor(t.status) }}
+                        />
+                      ))}
+                    </div>
+                    <span
+                      className="font-mono-sdd text-[11px] w-10 text-right shrink-0"
+                      style={{ color: p.taskCounts.percent === 100 ? 'var(--ok)' : 'var(--ink-2)' }}
+                    >
+                      {p.taskCounts.percent}%
+                    </span>
                   </div>
-                )}
-              </div>
+                );
+              })}
+              {filteredTasks.length === 0 && (
+                <div className="text-[13px] py-2 px-1" style={{ color: 'var(--ink-3)' }}>
+                  No tasks match filter “{filter}”.
+                </div>
+              )}
             </div>
 
-            <div className="mt-3 text-[12px] font-mono-sdd min-h-[36px]" style={{ color: 'var(--ink-2)' }}>
+            <div className="mt-2.5 text-[12px] font-mono-sdd min-h-[20px]" style={{ color: 'var(--ink-2)' }}>
               {hovered ? (
                 <span>
                   <strong>{hovered.id}</strong> ({hovered.status}) · {hovered.phase} — {hovered.title}
@@ -232,18 +259,50 @@ export function OverviewView({ snapshot, onOpenPhase, onNavigate }: OverviewView
               )}
             </div>
 
-            <DataTableToggle
-              caption="Phase task execution summary"
-              headers={['Phase', 'Scope', 'Done', 'Doing', 'Todo', 'Progress']}
-              rows={snapshot.phases.map((p) => [
-                p.id,
-                p.category,
-                p.taskCounts.completed,
-                p.taskCounts.inProgress,
-                p.taskCounts.todo,
-                `${p.taskCounts.percent}%`,
-              ])}
-            />
+            <div className="mt-3 sdd-surface max-h-[154px] overflow-y-auto" aria-label="Phase task execution summary">
+              <table className="w-full text-left border-collapse text-[12px]">
+                <thead
+                  className="sticky top-0 z-10 font-mono-sdd text-[10px] uppercase tracking-wider"
+                  style={{
+                    backgroundColor: 'var(--paper-raised)',
+                    borderBottom: '1px solid var(--rule)',
+                    color: 'var(--ink-3)',
+                  }}
+                >
+                  <tr>
+                    <th className="px-3 py-2">Phase</th>
+                    <th className="px-2 py-2">Scope</th>
+                    <th className="px-2 py-2 text-right">Done</th>
+                    <th className="px-2 py-2 text-right">Doing</th>
+                    <th className="px-2 py-2 text-right">Todo</th>
+                    <th className="px-3 py-2 text-right">Progress</th>
+                  </tr>
+                </thead>
+                <tbody className="font-mono-sdd text-[11px]">
+                  {snapshot.phases.map((p) => (
+                    <tr
+                      key={p.id}
+                      onClick={() => onOpenPhase(p.id)}
+                      className="cursor-pointer transition-colors hover:bg-[var(--paper)]"
+                      style={{ borderBottom: '1px solid var(--rule)' }}
+                    >
+                      <td className="px-3 py-2 font-medium truncate max-w-[180px]" title={p.name}>
+                        {p.id}
+                      </td>
+                      <td className="px-2 py-2 uppercase" style={{ color: 'var(--ink-3)' }}>
+                        {p.category}
+                      </td>
+                      <td className="px-2 py-2 text-right">{p.taskCounts.completed}</td>
+                      <td className="px-2 py-2 text-right">{p.taskCounts.inProgress}</td>
+                      <td className="px-2 py-2 text-right">{p.taskCounts.todo}</td>
+                      <td className="px-3 py-2 text-right font-semibold" style={{ color: 'var(--accent)' }}>
+                        {p.taskCounts.percent}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
