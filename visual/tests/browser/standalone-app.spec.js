@@ -16,7 +16,7 @@ test('Standalone React SDD app loads directly without token, navigates views, sw
   try {
     await page.goto(info.url, { waitUntil: 'networkidle' });
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByText(/Phase progression matrix/i)).toBeVisible();
+    await expect(page.getByText('Task execution matrix, one square per spec task')).toBeVisible();
 
     // Always-visible scrollable Phase Table (no hidden toggle)
     await expect(page.locator('table thead')).toBeVisible();
