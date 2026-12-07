@@ -28,7 +28,7 @@ test('Landing page renders without CLI commands, launches interactive demo, impo
     await page.goto(info.url, { waitUntil: 'networkidle' });
 
     // 1. Default Demo workspace is available immediately without signing in or running CLI
-    await expect(page.getByRole('heading', { name: /Cloud Billing Service \(Demo\)/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /SpecZero \(Live Demo\)/i })).toBeVisible();
 
     // Check Telemetry in default Demo
     await page.getByRole('button', { name: /03\s*Telemetry/i }).first().click();
@@ -69,7 +69,7 @@ test('Landing page renders without CLI commands, launches interactive demo, impo
     // 3. Launch Interactive Demo from LandingView
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.getByRole('button', { name: /Try Interactive Demo/i }).click();
-    await expect(page.getByRole('heading', { name: /Cloud Billing Service \(Demo\)/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /SpecZero \(Live Demo\)/i })).toBeVisible();
 
     // Return to LandingView and open Connect Project modal
     await page.getByRole('button', { name: /SpecZero Home/i }).click();
@@ -97,9 +97,9 @@ test('Landing page renders without CLI commands, launches interactive demo, impo
 
     // Demo project remains available as a separate project in switcher
     await page.getByRole('button', { name: /Control panel/i }).click();
-    await expect(page.getByRole('button', { name: /Cloud Billing Service \(Demo\)/i })).toBeVisible();
-    await page.getByRole('button', { name: /Cloud Billing Service \(Demo\)/i }).click();
-    await expect(page.getByRole('heading', { name: /Cloud Billing Service \(Demo\)/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /SpecZero \(Live Demo\)/i })).toBeVisible();
+    await page.getByRole('button', { name: /SpecZero \(Live Demo\)/i }).click();
+    await expect(page.getByRole('heading', { name: /SpecZero \(Live Demo\)/i })).toBeVisible();
 
     expect(consoleErrors).toEqual([]);
   } finally {

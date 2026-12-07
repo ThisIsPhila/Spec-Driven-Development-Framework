@@ -58,6 +58,12 @@ export function createProjectSnapshot(projectId, projectRoot) {
       },
     },
     docs: [],
+    gitGraph: {
+      commits: [],
+      branches: [],
+      worktrees: [],
+    },
+    changelog: [],
     graphify: {
       nodes: [],
       edges: [],

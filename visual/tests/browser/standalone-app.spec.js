@@ -16,11 +16,10 @@ test('Standalone React SDD app loads directly without token, navigates views, sw
   try {
     await page.goto(info.url, { waitUntil: 'networkidle' });
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByText('Task execution matrix, one square per spec task')).toBeVisible();
+    await expect(page.getByText(/Phase progression matrix/i)).toBeVisible();
 
-    // Accessible data table toggle
-    await page.getByRole('button', { name: /Show data table/i }).first().click();
-    await expect(page.getByRole('button', { name: /Hide data table/i }).first()).toBeVisible();
+    // Always-visible scrollable Phase Table (no hidden toggle)
+    await expect(page.locator('table thead')).toBeVisible();
 
     // Navigate to Agent Telemetry view
     await page.getByRole('button', { name: /03\s*Telemetry/i }).first().click();

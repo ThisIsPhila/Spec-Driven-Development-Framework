@@ -38,8 +38,8 @@
   --ink-2: #B9B6C4;
   --ink-3: #9893A3;
   --rule: #3A3C47;
-  --band: #F2B84B;
-  --band-ink: #121318;
+  --band: #1A1D28;
+  --band-ink: #ECEAF2;
   --accent: #8FA2FF;
   --accent-soft: #242942;
   --danger: #FF7A59;
@@ -127,6 +127,15 @@ body {
 .sdd-surface {
   background-color: var(--paper-raised);
   border: 1px solid var(--rule);
+}
+
+.sdd-floating-bar {
+  background-color: color-mix(in srgb, var(--band) 92%, transparent);
+  color: var(--band-ink);
+  border: 1px solid var(--rule);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px -10px rgba(10, 12, 20, 0.25), 0 2px 6px -1px rgba(10, 12, 20, 0.12);
 }
 
 .sdd-prose {

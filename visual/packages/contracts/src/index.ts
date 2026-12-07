@@ -46,14 +46,39 @@ export interface TelemetryRollups {
   byHarness: HarnessRollup[];
 }
 
+export interface TaskDurationPoint {
+  phase: string;
+  task: string;
+  durationMs: number;
+  model: string;
+  agent: string;
+  usd: number;
+  tokens?: number;
+}
+
+export interface TelemetryDerived {
+  cacheHitRatePct: number;
+  taskDurations: TaskDurationPoint[];
+}
+
 export interface ProjectTelemetry {
   attribution: AgentAttributionEvent[];
   onboarding: AgentAttributionEvent[];
   phaseStarts: AgentAttributionEvent[];
   taskEvents: AgentAttributionEvent[];
   rollups: TelemetryRollups;
+  derived?: TelemetryDerived;
   deliveryReport: Record<string, unknown> | null;
   ratesAsOf: string | null;
+}
+
+export interface TaskDetails {
+  objective?: string;
+  designRefs?: string;
+  ownedPaths?: string;
+  verification?: string;
+  evidence?: string;
+  dependsOn?: string;
 }
 
 export interface TaskItem {
@@ -62,6 +87,9 @@ export interface TaskItem {
   status: 'todo' | 'doing' | 'done';
   reqRefs?: string[];
   rawLine?: string;
+  raw?: string;
+  contract?: string;
+  details?: TaskDetails;
 }
 
 export interface RequirementItem {
@@ -90,7 +118,7 @@ export interface PhaseRecord {
   tasks: TaskItem[];
   artifacts: {
     requirements?: PhaseArtifact;
-    design?: PhaseArtifact;
+    design?: PhaseArtifact & { mermaidDiagrams?: string[] };
     tasks?: PhaseArtifact;
     evidence?: Array<{
       id: string;
@@ -99,20 +127,68 @@ export interface PhaseRecord {
       content: string;
       taskRefs?: string[];
       reqRefs?: string[];
+      parsed?: {
+        result?: string;
+        assessedTree?: string;
+        date?: string;
+        limitations?: string;
+      };
     }>;
   };
   liveSource?: { worktree: string; branch: string };
   warnings?: string[];
   metrics?: {
     healthScore?: number;
+    pillars?: {
+      definition: number;
+      governance: number;
+      execution: number;
+      verification: number;
+    };
     traceability?: {
       totalRequirements: number;
       mappedRequirements: number;
       verifiedRequirements: number;
       orphanTaskCount: number;
       unmappedRequirements: string[];
+      orphanTasks?: string[];
+    };
+    verificationAssurance?: {
+      totalEvidenceRuns?: number;
+      passCount?: number;
+      failCount?: number;
+      passRate?: number | null;
+      freshness?: string;
+      staleDetails?: string;
     };
   };
+}
+
+export interface GitCommit {
+  sha: string;
+  shortSha: string;
+  parents: string[];
+  refs: string[];
+  subject: string;
+  author: string;
+  date: string;
+}
+
+export interface GitWorktree {
+  path: string;
+  branch: string;
+}
+
+export interface GitGraph {
+  commits: GitCommit[];
+  branches: string[];
+  worktrees: GitWorktree[];
+}
+
+export interface ChangelogEntry {
+  version: string;
+  date: string;
+  highlights: string[];
 }
 
 export interface ProjectSnapshot {
@@ -147,9 +223,22 @@ export interface ProjectSnapshot {
     unmappedReqCount: number;
   };
   telemetry?: ProjectTelemetry;
+  gitGraph?: GitGraph;
+  changelog?: ChangelogEntry[];
   hooks?: {
+    installed?: boolean;
+    executable?: boolean;
+    gates?: string[];
     configured?: Array<{ name: string; exists: boolean }>;
     runs?: Array<Record<string, unknown>>;
+    telemetry?: {
+      activeHooksCount?: number;
+      totalGatesRun?: number;
+      lastRunTimestamp?: string;
+      passRate?: string | null;
+      gatesList?: Array<{ name: string; command?: string; status?: string }>;
+      records?: Array<Record<string, unknown>>;
+    };
   };
   skills?: Array<{ id: string; name: string; description: string; content?: string }>;
   rules?: Array<{ name: string; content: string }>;

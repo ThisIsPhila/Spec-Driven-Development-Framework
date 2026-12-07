@@ -132,44 +132,92 @@ export function Masthead({
 
   return (
     <>
-      <header
-        className="sticky top-0 z-40 w-full"
-        style={{ backgroundColor: 'var(--band)', color: 'var(--band-ink)' }}
-      >
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 h-12 flex items-center justify-between gap-3">
-          {/* Left: Top-left SpecZero Brand Home Button + Active Project */}
-          <div className="flex items-center gap-2.5 min-w-0 shrink">
-            <button
-              type="button"
-              onClick={onOpenLanding}
-              title="SpecZero Home"
-              aria-label="SpecZero Home"
-              className="inline-flex items-center gap-1.5 px-2 py-0.5 font-mono-sdd text-[11px] font-semibold uppercase tracking-wider cursor-pointer shrink-0 whitespace-nowrap"
-              style={{
-                backgroundColor: showLanding ? 'var(--band-ink)' : 'transparent',
-                color: showLanding ? 'var(--band)' : 'var(--band-ink)',
-                border: '1px solid currentColor',
-              }}
-            >
-              <span>S0</span>
-              <span className="hidden sm:inline font-sans normal-case tracking-normal font-semibold">SpecZero</span>
-            </button>
-            <span className="text-[13px] font-medium truncate max-w-[150px] xl:max-w-[220px]">
-              {showLanding ? 'Watchpoint' : activeProject ? activeProject.name : 'SpecZero'}
-            </span>
-            {!showLanding && activeProject && (
-              <span
-                className="hidden md:inline-flex items-center gap-1 px-1.5 py-0.5 font-mono-sdd text-[10px] uppercase tracking-wider shrink-0 whitespace-nowrap"
-                style={{ border: '1px solid currentColor', opacity: 0.85 }}
+      <header className="sticky top-3 z-40 px-3 sm:px-6 pointer-events-none">
+        <div className="max-w-[1440px] mx-auto sdd-floating-bar rounded-lg pointer-events-auto">
+          <div className="px-4 sm:px-6 h-12 flex items-center justify-between gap-3">
+            {/* Left: Top-left SpecZero Brand Home Button + Active Project */}
+            <div className="flex items-center gap-2.5 min-w-0 shrink">
+              <button
+                type="button"
+                onClick={onOpenLanding}
+                title="SpecZero Home"
+                aria-label="SpecZero Home"
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 max-h-10 font-mono-sdd text-[11px] font-semibold uppercase tracking-wider cursor-pointer shrink-0 whitespace-nowrap"
+                style={{
+                  backgroundColor: showLanding ? 'var(--band-ink)' : 'transparent',
+                  color: showLanding ? 'var(--band)' : 'var(--band-ink)',
+                  border: '1px solid currentColor',
+                }}
               >
-                <SourceBadge source={activeProject.source} sseConnected={sseConnected} />
+                <span>S0</span>
+                <span className="hidden sm:inline font-sans normal-case tracking-normal font-semibold">SpecZero</span>
+              </button>
+              <span className="text-[13px] font-medium truncate max-w-[150px] xl:max-w-[220px]">
+                {showLanding ? 'Watchpoint' : activeProject ? activeProject.name : 'SpecZero'}
               </span>
+              {!showLanding && activeProject && (
+                <span
+                  className="hidden md:inline-flex items-center gap-1 px-1.5 py-0.5 font-mono-sdd text-[10px] uppercase tracking-wider shrink-0 whitespace-nowrap"
+                  style={{ border: '1px solid currentColor', opacity: 0.85 }}
+                >
+                  <SourceBadge source={activeProject.source} sseConnected={sseConnected} />
+                </span>
+              )}
+            </div>
+
+            {/* Center: Single-row non-wrapping editorial jump nav */}
+            {!showLanding && activeProject && (
+              <nav aria-label="Primary sections" className="hidden xl:flex items-center gap-1 shrink-0">
+                {SECTIONS.map((sec) => {
+                  const active = sec.id === activeSection;
+                  return (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      onClick={() => onSelectSection(sec.id)}
+                      className="px-2.5 py-1 max-h-10 text-[12px] font-mono-sdd transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                      style={{
+                        backgroundColor: active ? 'var(--band-ink)' : 'transparent',
+                        color: active ? 'var(--band)' : 'var(--band-ink)',
+                      }}
+                    >
+                      <span className="opacity-75">{sec.num}</span>
+                      <span className="font-sans text-[12px] font-medium">{sec.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
             )}
+
+            {/* Right: Connect Project + Control panel */}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenConnect}
+                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 max-h-10 text-[12px] font-mono-sdd cursor-pointer whitespace-nowrap shrink-0"
+                style={{ border: '1px solid currentColor' }}
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                <span>Connect</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSetDrawerOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 max-h-10 text-[12px] font-medium cursor-pointer whitespace-nowrap shrink-0"
+                style={{ backgroundColor: 'var(--band-ink)', color: 'var(--band)' }}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                <span>Control panel</span>
+              </button>
+            </div>
           </div>
 
-          {/* Center: Single-row non-wrapping editorial jump nav */}
+          {/* Tablet/Laptop/Mobile section rail (never wraps) */}
           {!showLanding && activeProject && (
-            <nav aria-label="Primary sections" className="hidden xl:flex items-center gap-1 shrink-0">
+            <div
+              className="xl:hidden overflow-x-auto px-4 sm:px-6 py-1.5 flex items-center gap-1.5"
+              style={{ borderTop: '1px solid color-mix(in srgb, var(--band-ink) 20%, transparent)' }}
+            >
               {SECTIONS.map((sec) => {
                 const active = sec.id === activeSection;
                 return (
@@ -177,68 +225,19 @@ export function Masthead({
                     key={sec.id}
                     type="button"
                     onClick={() => onSelectSection(sec.id)}
-                    className="px-2.5 py-1 text-[12px] font-mono-sdd transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                    className="px-2.5 py-1 max-h-10 text-[11px] font-mono-sdd whitespace-nowrap shrink-0 cursor-pointer"
                     style={{
                       backgroundColor: active ? 'var(--band-ink)' : 'transparent',
                       color: active ? 'var(--band)' : 'var(--band-ink)',
                     }}
                   >
-                    <span className="opacity-75">{sec.num}</span>
-                    <span className="font-sans text-[12px] font-medium">{sec.label}</span>
+                    {sec.num} {sec.label}
                   </button>
                 );
               })}
-            </nav>
+            </div>
           )}
-
-          {/* Right: Connect Project + Control panel */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenConnect}
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-mono-sdd cursor-pointer whitespace-nowrap shrink-0"
-              style={{ border: '1px solid currentColor' }}
-            >
-              <Plus className="w-3.5 h-3.5 shrink-0" />
-              <span>Connect</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onSetDrawerOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1 text-[12px] font-medium cursor-pointer whitespace-nowrap shrink-0"
-              style={{ backgroundColor: 'var(--band-ink)', color: 'var(--band)' }}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-              <span>Control panel</span>
-            </button>
-          </div>
         </div>
-
-        {/* Tablet/Laptop/Mobile section rail (never wraps) */}
-        {!showLanding && activeProject && (
-          <div
-            className="xl:hidden overflow-x-auto px-4 sm:px-8 py-1.5 flex items-center gap-1.5"
-            style={{ borderTop: '1px solid color-mix(in srgb, var(--band-ink) 25%, transparent)' }}
-          >
-            {SECTIONS.map((sec) => {
-              const active = sec.id === activeSection;
-              return (
-                <button
-                  key={sec.id}
-                  type="button"
-                  onClick={() => onSelectSection(sec.id)}
-                  className="px-2.5 py-1 text-[11px] font-mono-sdd whitespace-nowrap shrink-0 cursor-pointer"
-                  style={{
-                    backgroundColor: active ? 'var(--band-ink)' : 'transparent',
-                    color: active ? 'var(--band)' : 'var(--band-ink)',
-                  }}
-                >
-                  {sec.num} {sec.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
       </header>
 
       {/* Slide-over Control Panel Drawer */}

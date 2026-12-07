@@ -65,6 +65,8 @@ function extractSnapshot(projectRoot, worktrees = []) {
   // Extract Git / Account Information safely
   snapshot.account = extractGitMetadata(resolvedRoot);
   hash.update(JSON.stringify(snapshot.account));
+  snapshot.gitGraph = extractGitGraph(resolvedRoot, worktrees, snapshot.account.branch);
+  snapshot.changelog = extractChangelog(resolvedRoot, hash);
 
   // Read Profile
   const profileFile = path.join(sddDir, '.profile');
@@ -191,6 +193,118 @@ export function extractGitMetadata(projectRoot) {
       dirtyCount: 0,
     };
   }
+}
+
+export function extractGitGraph(projectRoot, siblingWorktrees = [], activeBranch = '') {
+  const empty = { commits: [], branches: [], worktrees: [] };
+  try {
+    const inside = execFileSync('git', ['rev-parse', '--is-inside-work-tree'], {
+      cwd: projectRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (inside !== 'true') return empty;
+  } catch {
+    return empty;
+  }
+
+  let commits = [];
+  try {
+    const rawLog = execFileSync(
+      'git',
+      [
+        'log',
+        '-n',
+        '80',
+        '--all',
+        '--parents',
+        '--decorate=short',
+        '--date=iso-strict',
+        '--format=%H%x1f%h%x1f%P%x1f%D%x1f%s%x1f%an%x1f%aI',
+      ],
+      { cwd: projectRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+    commits = rawLog
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => {
+        const [sha, shortSha, parentsRaw, refsRaw, subject, author, date] = line.split('\x1f');
+        return {
+          sha: sha || '',
+          shortSha: shortSha || (sha ? sha.slice(0, 7) : ''),
+          parents: parentsRaw ? parentsRaw.trim().split(/\s+/).filter(Boolean) : [],
+          refs: refsRaw ? refsRaw.split(/,\s*/).map((r) => r.trim()).filter(Boolean) : [],
+          subject: subject || '',
+          author: author || '',
+          date: date || '',
+        };
+      })
+      .filter((c) => c.sha);
+  } catch {
+    commits = [];
+  }
+
+  let branches = [];
+  try {
+    const rawBranches = execFileSync(
+      'git',
+      ['branch', '--format=%(refname:short)'],
+      { cwd: projectRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+    branches = rawBranches.split('\n').map((b) => b.trim()).filter(Boolean);
+  } catch {
+    branches = [];
+  }
+
+  const seenPaths = new Set();
+  const worktrees = [];
+  if (projectRoot) {
+    seenPaths.add(projectRoot);
+    worktrees.push({ path: projectRoot, branch: activeBranch || '' });
+  }
+  for (const w of siblingWorktrees || []) {
+    if (!w?.path || seenPaths.has(w.path)) continue;
+    seenPaths.add(w.path);
+    worktrees.push({ path: w.path, branch: w.branch || '' });
+  }
+
+  return { commits, branches, worktrees };
+}
+
+export function extractChangelog(projectRoot, hash) {
+  const changelogPath = path.join(projectRoot, 'CHANGELOG.md');
+  if (!fs.existsSync(changelogPath)) return [];
+  let content = '';
+  try {
+    content = fs.readFileSync(changelogPath, 'utf8');
+  } catch {
+    return [];
+  }
+  if (hash) hash.update(content);
+
+  const entries = [];
+  let current = null;
+  for (const line of content.split('\n')) {
+    const headerMatch = line.match(
+      /^##\s+\[?v?([^\]\s]+)\]?(?:\s*[-–—(]\s*([0-9]{4}-[0-9]{2}-[0-9]{2}|[^)\s]+)\)?)?/,
+    );
+    if (headerMatch) {
+      current = {
+        version: headerMatch[1].trim(),
+        date: (headerMatch[2] || '').trim(),
+        highlights: [],
+      };
+      entries.push(current);
+      continue;
+    }
+    if (!current) continue;
+    const bulletMatch = line.match(/^-\s+(.+)$/);
+    if (bulletMatch && current.highlights.length < 15) {
+      const cleaned = bulletMatch[1].trim().replace(/\*\*([^*]+)\*\*/g, '$1');
+      current.highlights.push(cleaned);
+    }
+  }
+  return entries.slice(0, 30);
 }
 
 function extractPhase(phaseDir, phaseId, category, sddDir, hash, gitHeadCommit) {
@@ -662,11 +776,13 @@ function parseTasks(content) {
         status,
         reqRefs,
         raw: line,
+        details: {},
       };
       tasks.push(currentTask);
     } else if (currentTask && line.match(/^\s+-\s+/)) {
       // Nested task metadata lines (e.g. - **Objective and requirements:** ...; REQ-005.1)
       currentTask.contract = (currentTask.contract || '') + line.trim() + '\n';
+      parseTaskDetailLine(line, currentTask.details);
       const nestedReqs = extractReqRefs(line);
       for (const r of nestedReqs) {
         if (!currentTask.reqRefs.includes(r)) {
@@ -679,6 +795,32 @@ function parseTasks(content) {
   }
 
   return tasks;
+}
+
+function parseTaskDetailLine(line, details) {
+  const match =
+    line.match(/^\s*[-*]\s+\*\*([^*:]+?):?\*\*:?\s*(.+)$/) ||
+    line.match(/^\s*[-*]\s+([^:]+):\s*(.+)$/);
+  if (!match) return;
+  const key = match[1].trim().toLowerCase();
+  const value = match[2].trim();
+  if (!value) return;
+
+  if (key.startsWith('objective')) {
+    details.objective = details.objective ? `${details.objective} ${value}` : value;
+  } else if (key.startsWith('design')) {
+    details.designRefs = details.designRefs ? `${details.designRefs}; ${value}` : value;
+  } else if (key.includes('owned path') || key === 'paths' || key === 'files') {
+    details.ownedPaths = value;
+  } else if (key.includes('implementation') && !details.ownedPaths) {
+    details.ownedPaths = value;
+  } else if (key.includes('verification') || key.includes('test') || key.includes('check')) {
+    details.verification = details.verification ? `${details.verification} ${value}` : value;
+  } else if (key.includes('evidence')) {
+    details.evidence = details.evidence ? `${details.evidence}; ${value}` : value;
+  } else if (key.includes('depend') || key.startsWith('input')) {
+    details.dependsOn = details.dependsOn ? `${details.dependsOn}; ${value}` : value;
+  }
 }
 
 function extractReqRefs(text) {
@@ -1237,20 +1379,87 @@ function extractTelemetry(sddDir, hash) {
   const onboarding = attribution.filter(e => e.event === 'onboard');
   const phaseStarts = attribution.filter(e => e.event === 'phase_start');
   const taskEvents = attribution.filter(e => e.event === 'task_doing' || e.event === 'task_done');
+  const rollups = report?.rollups || {
+    totalUsd: 0,
+    totalTokens: { input: 0, output: 0, cache_read: 0, cache_write: 0 },
+    byModel: [],
+    byHarness: [],
+  };
+  const derived = computeTelemetryDerived(attribution, rollups);
   return {
     attribution,
     onboarding,
     phaseStarts,
     taskEvents,
-    rollups: report?.rollups || {
-      totalUsd: 0,
-      totalTokens: { input: 0, output: 0, cache_read: 0, cache_write: 0 },
-      byModel: [],
-      byHarness: [],
-    },
+    rollups,
+    derived,
     deliveryReport: report,
     ratesAsOf: report?.rates_as_of || rates?.as_of || null,
   };
+}
+
+function computeTelemetryDerived(attribution, rollups) {
+  const tt = rollups?.totalTokens || { input: 0, output: 0, cache_read: 0, cache_write: 0 };
+  const cacheDenom = (tt.input || 0) + (tt.cache_read || 0) + (tt.cache_write || 0);
+  const cacheHitRatePct = cacheDenom > 0
+    ? Number((((tt.cache_read || 0) / cacheDenom) * 100).toFixed(1))
+    : 0;
+
+  const sorted = [...(attribution || [])]
+    .map((ev) => ({ ev, tsMs: Date.parse(ev.ts) }))
+    .filter((item) => !Number.isNaN(item.tsMs))
+    .sort((a, b) => a.tsMs - b.tsMs);
+
+  const openStarts = new Map();
+  const rawDurations = [];
+
+  for (const { ev, tsMs } of sorted) {
+    if (!ev.task) continue;
+    const key = `${ev.phase || ''}::${ev.task}`;
+    if (ev.event === 'task_doing') {
+      openStarts.set(key, { tsMs, ev });
+    } else if (ev.event === 'task_todo') {
+      openStarts.delete(key);
+    } else if (ev.event === 'task_done') {
+      const start = openStarts.get(key);
+      if (start && tsMs >= start.tsMs) {
+        openStarts.delete(key);
+        rawDurations.push({
+          phase: ev.phase || start.ev.phase || '',
+          task: ev.task,
+          durationMs: tsMs - start.tsMs,
+          model: ev.model || start.ev.model || 'unknown',
+          agent: ev.agent || start.ev.agent || 'unknown',
+          usd: typeof ev.usd === 'number' ? ev.usd : null,
+        });
+      }
+    }
+  }
+
+  const byModelMap = new Map((rollups?.byModel || []).map((m) => [m.model, m]));
+  const modelTaskCounts = new Map();
+  for (const d of rawDurations) {
+    modelTaskCounts.set(d.model, (modelTaskCounts.get(d.model) || 0) + 1);
+  }
+
+  const taskDurations = rawDurations.map((d) => {
+    let usd = d.usd;
+    if (usd === null) {
+      const m = byModelMap.get(d.model);
+      const cnt = modelTaskCounts.get(d.model) || 1;
+      usd = m && typeof m.usd === 'number' ? Number((m.usd / cnt).toFixed(4)) : 0;
+    }
+    return {
+      phase: d.phase,
+      task: d.task,
+      durationMs: d.durationMs,
+      model: d.model,
+      agent: d.agent,
+      usd,
+    };
+  });
+
+  return { cacheHitRatePct, taskDurations };
 }
 
 function collectSourcePaths(value, found = new Set()) {

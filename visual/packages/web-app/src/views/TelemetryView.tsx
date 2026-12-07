@@ -4,6 +4,7 @@ import { Bot, Cpu, DollarSign, Terminal } from 'lucide-react';
 import type { ProjectSnapshot } from '@sdd/contracts';
 import { KpiStrip } from '../components/KpiStrip';
 import { DataTableToggle } from '../components/DataTableToggle';
+import { AnalyticsTelemetrySuite } from '../components/viz';
 
 export function TelemetryView({ snapshot }: { snapshot: ProjectSnapshot }) {
   const telemetry = snapshot.telemetry;
@@ -78,6 +79,9 @@ export function TelemetryView({ snapshot }: { snapshot: ProjectSnapshot }) {
       </div>
 
       <KpiStrip items={kpis} />
+
+      {/* Interactive ECharts Analytics Suite (Sunburst/Treemap, Efficiency Frontier, Cache Gauge, Quality Radar) */}
+      <AnalyticsTelemetrySuite snapshot={snapshot} />
 
       {/* Cost & Token Breakdown by Model */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
