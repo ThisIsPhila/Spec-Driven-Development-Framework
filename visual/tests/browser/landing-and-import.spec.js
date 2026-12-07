@@ -31,7 +31,7 @@ test('Landing page renders without CLI commands, launches interactive demo, impo
     await expect(page.getByRole('heading', { name: /Cloud Billing Service \(Demo\)/i })).toBeVisible();
 
     // Check Telemetry in default Demo
-    await page.getByRole('button', { name: /03\s*Agent Telemetry/i }).first().click();
+    await page.getByRole('button', { name: /03\s*Telemetry/i }).first().click();
     await expect(page.getByRole('heading', { name: /Agent & Cost Telemetry/i })).toBeVisible();
     await expect(page.getByText('claude-sonnet-5.5').first()).toBeVisible();
 
@@ -40,8 +40,8 @@ test('Landing page renders without CLI commands, launches interactive demo, impo
     await expect(page.getByRole('heading', { name: /Workspace, Theme & Cloud/i })).toBeVisible();
     await page.getByRole('button', { name: /Close control panel/i }).click();
 
-    // 2. Top-left SDD brand button opens LandingView
-    await page.getByRole('button', { name: /SDD Home/i }).click();
+    // 2. Top-left SpecZero brand button opens LandingView
+    await page.getByRole('button', { name: /SpecZero Home/i }).click();
     await expect(page.getByRole('heading', { name: /Specs before code/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Try Interactive Demo/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Connect Project/i })).toBeVisible();
@@ -72,7 +72,7 @@ test('Landing page renders without CLI commands, launches interactive demo, impo
     await expect(page.getByRole('heading', { name: /Cloud Billing Service \(Demo\)/i })).toBeVisible();
 
     // Return to LandingView and open Connect Project modal
-    await page.getByRole('button', { name: /SDD Home/i }).click();
+    await page.getByRole('button', { name: /SpecZero Home/i }).click();
     await expect(page.getByRole('heading', { name: /Specs before code/i })).toBeVisible();
 
     // 4. Open Connect Project modal and inspect GitHub tab + Folder Import

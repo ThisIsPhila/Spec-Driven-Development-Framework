@@ -71,7 +71,7 @@ export function LandingView({
         <div className="lg:col-span-7 flex flex-col justify-between gap-6 lg:pr-8 lg:border-r min-w-0" style={{ borderColor: 'var(--rule)' }}>
           <div>
             <div className="font-mono-sdd text-[11px] uppercase tracking-wider mb-3" style={{ color: 'var(--ink-3)' }}>
-              Spec-Driven Development Platform · v2.4.0 · Cloud &amp; Browser Edition
+              SpecZero (S0) · Layer 0 Watchpoint · v2.4.0
             </div>
             <h1
               className="font-semibold tracking-tight leading-[1.03] mb-4"
@@ -79,7 +79,7 @@ export function LandingView({
             >
               Specs before code.
               <br />
-              Telemetry without guesswork.
+              Your watchpoint from intent to proof.
             </h1>
             <p className="text-[15px] sm:text-[16px] max-w-2xl leading-relaxed" style={{ color: 'var(--ink-2)' }}>
               Inspect active phases, approval gates, requirement-to-task traceability, and multi-agent token &amp; USD API costs in one editorial workspace—straight from your browser, GitHub, or cloud account.
