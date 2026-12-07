@@ -23,12 +23,20 @@ test('Standalone React SDD app loads directly without token, navigates views, sw
     await expect(page.getByRole('button', { name: /Hide data table/i }).first()).toBeVisible();
 
     // Navigate to Agent Telemetry view
-    await page.getByRole('button', { name: /03\s*Agent Telemetry/i }).first().click();
+    await page.getByRole('button', { name: /03\s*Telemetry/i }).first().click();
     await expect(page.getByRole('heading', { name: /Agent & Cost Telemetry/i })).toBeVisible();
 
     // Navigate to Phases & Specs view
-    await page.getByRole('button', { name: /02\s*Phases & Specs/i }).first().click();
+    await page.getByRole('button', { name: /02\s*Phases/i }).first().click();
     await expect(page.getByRole('button', { name: 'requirements', exact: true })).toBeVisible();
+
+    // Ensure header nav buttons never wrap onto 2 lines at desktop widths
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const maxHeaderBtnHeight = await page.evaluate(() => {
+      const btns = [...document.querySelectorAll('header button')];
+      return Math.max(...btns.map((b) => b.getBoundingClientRect().height));
+    });
+    expect(maxHeaderBtnHeight).toBeLessThanOrEqual(40);
 
     // Control panel + Night Edition dark theme switch
     await page.getByRole('button', { name: /Control panel/i }).click();

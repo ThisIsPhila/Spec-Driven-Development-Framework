@@ -17,10 +17,10 @@ export type NavSection = 'overview' | 'phases' | 'telemetry' | 'governance' | 's
 
 const SECTIONS: Array<{ id: NavSection; num: string; label: string }> = [
   { id: 'overview', num: '01', label: 'Overview' },
-  { id: 'phases', num: '02', label: 'Phases & Specs' },
-  { id: 'telemetry', num: '03', label: 'Agent Telemetry' },
+  { id: 'phases', num: '02', label: 'Phases' },
+  { id: 'telemetry', num: '03', label: 'Telemetry' },
   { id: 'governance', num: '04', label: 'Governance' },
-  { id: 'skills', num: '05', label: 'Skills & Projects' },
+  { id: 'skills', num: '05', label: 'Projects' },
 ];
 
 interface MastheadProps {
@@ -136,29 +136,30 @@ export function Masthead({
         className="sticky top-0 z-40 w-full"
         style={{ backgroundColor: 'var(--band)', color: 'var(--band-ink)' }}
       >
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 h-12 flex items-center justify-between gap-2">
-          {/* Left: Top-left SDD Brand Home Button + Active Project */}
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 h-12 flex items-center justify-between gap-3">
+          {/* Left: Top-left SpecZero Brand Home Button + Active Project */}
+          <div className="flex items-center gap-2.5 min-w-0 shrink">
             <button
               type="button"
               onClick={onOpenLanding}
-              title="SDD Platform Home"
-              aria-label="SDD Home"
-              className="inline-flex items-center gap-1.5 px-2 py-0.5 font-mono-sdd text-[11px] font-semibold uppercase tracking-wider cursor-pointer shrink-0"
+              title="SpecZero Home"
+              aria-label="SpecZero Home"
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 font-mono-sdd text-[11px] font-semibold uppercase tracking-wider cursor-pointer shrink-0 whitespace-nowrap"
               style={{
                 backgroundColor: showLanding ? 'var(--band-ink)' : 'transparent',
                 color: showLanding ? 'var(--band)' : 'var(--band-ink)',
                 border: '1px solid currentColor',
               }}
             >
-              <span>SDD</span>
+              <span>S0</span>
+              <span className="hidden sm:inline font-sans normal-case tracking-normal font-semibold">SpecZero</span>
             </button>
-            <span className="text-[13px] font-medium truncate">
-              {showLanding ? 'Spec-Driven Platform' : activeProject ? activeProject.name : 'SDD Platform'}
+            <span className="text-[13px] font-medium truncate max-w-[150px] xl:max-w-[220px]">
+              {showLanding ? 'Watchpoint' : activeProject ? activeProject.name : 'SpecZero'}
             </span>
             {!showLanding && activeProject && (
               <span
-                className="hidden md:inline-flex items-center gap-1 px-1.5 py-0.5 font-mono-sdd text-[10px] uppercase tracking-wider shrink-0"
+                className="hidden md:inline-flex items-center gap-1 px-1.5 py-0.5 font-mono-sdd text-[10px] uppercase tracking-wider shrink-0 whitespace-nowrap"
                 style={{ border: '1px solid currentColor', opacity: 0.85 }}
               >
                 <SourceBadge source={activeProject.source} sseConnected={sseConnected} />
@@ -166,9 +167,9 @@ export function Masthead({
             )}
           </div>
 
-          {/* Center: Numbered editorial jump nav (shown when inspecting a project) */}
+          {/* Center: Single-row non-wrapping editorial jump nav */}
           {!showLanding && activeProject && (
-            <nav aria-label="Primary sections" className="hidden lg:flex items-center gap-1.5">
+            <nav aria-label="Primary sections" className="hidden xl:flex items-center gap-1 shrink-0">
               {SECTIONS.map((sec) => {
                 const active = sec.id === activeSection;
                 return (
@@ -176,14 +177,14 @@ export function Masthead({
                     key={sec.id}
                     type="button"
                     onClick={() => onSelectSection(sec.id)}
-                    className="px-2.5 py-1 text-[12px] font-mono-sdd transition-colors cursor-pointer flex items-center gap-1.5"
+                    className="px-2.5 py-1 text-[12px] font-mono-sdd transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                     style={{
                       backgroundColor: active ? 'var(--band-ink)' : 'transparent',
                       color: active ? 'var(--band)' : 'var(--band-ink)',
                     }}
                   >
-                    <span>{sec.num}</span>
-                    <span className="font-sans text-[12px]">{sec.label}</span>
+                    <span className="opacity-75">{sec.num}</span>
+                    <span className="font-sans text-[12px] font-medium">{sec.label}</span>
                   </button>
                 );
               })}
@@ -195,28 +196,28 @@ export function Masthead({
             <button
               type="button"
               onClick={onOpenConnect}
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-mono-sdd cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-mono-sdd cursor-pointer whitespace-nowrap shrink-0"
               style={{ border: '1px solid currentColor' }}
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-3.5 h-3.5 shrink-0" />
               <span>Connect</span>
             </button>
             <button
               type="button"
               onClick={() => onSetDrawerOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1 text-[12px] font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1 text-[12px] font-medium cursor-pointer whitespace-nowrap shrink-0"
               style={{ backgroundColor: 'var(--band-ink)', color: 'var(--band)' }}
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
               <span>Control panel</span>
             </button>
           </div>
         </div>
 
-        {/* Mobile/Tablet section rail */}
+        {/* Tablet/Laptop/Mobile section rail (never wraps) */}
         {!showLanding && activeProject && (
           <div
-            className="lg:hidden overflow-x-auto px-4 sm:px-8 py-1.5 flex items-center gap-1.5"
+            className="xl:hidden overflow-x-auto px-4 sm:px-8 py-1.5 flex items-center gap-1.5"
             style={{ borderTop: '1px solid color-mix(in srgb, var(--band-ink) 25%, transparent)' }}
           >
             {SECTIONS.map((sec) => {
@@ -226,7 +227,7 @@ export function Masthead({
                   key={sec.id}
                   type="button"
                   onClick={() => onSelectSection(sec.id)}
-                  className="px-2.5 py-1 text-[11px] font-mono-sdd whitespace-nowrap cursor-pointer"
+                  className="px-2.5 py-1 text-[11px] font-mono-sdd whitespace-nowrap shrink-0 cursor-pointer"
                   style={{
                     backgroundColor: active ? 'var(--band-ink)' : 'transparent',
                     color: active ? 'var(--band)' : 'var(--band-ink)',

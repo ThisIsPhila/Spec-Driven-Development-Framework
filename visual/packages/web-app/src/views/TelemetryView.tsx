@@ -53,6 +53,10 @@ export function TelemetryView({ snapshot }: { snapshot: ProjectSnapshot }) {
   const chartData = rollups.byModel.map((m) => ({
     name: m.model,
     usd: Number(m.usd.toFixed(4)),
+    input: m.tokens_in,
+    output: m.tokens_out,
+    cacheRead: m.tokens_cache_read,
+    cacheWrite: m.tokens_cache_write,
     tokens: m.tokens_in + m.tokens_out + m.tokens_cache_read + m.tokens_cache_write,
     provenance: m.provenance,
   }));
@@ -174,6 +178,47 @@ export function TelemetryView({ snapshot }: { snapshot: ProjectSnapshot }) {
           )}
         </div>
       </section>
+
+      {/* Token Composition Stacked Chart Card */}
+      {chartData.length > 0 && (
+        <section className="p-5 sdd-surface">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <div className="font-mono-sdd text-[11px] uppercase tracking-wider" style={{ color: 'var(--ink-3)' }}>
+                FIG. 03 · Token Composition by Model
+              </div>
+              <h2 className="text-[16px] font-semibold">Input, Output &amp; Cache Distribution</h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 font-mono-sdd text-[11px]" style={{ color: 'var(--ink-2)' }}>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 inline-block" style={{ backgroundColor: 'var(--accent)' }} /> Input</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 inline-block" style={{ backgroundColor: 'var(--danger)' }} /> Output</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 inline-block" style={{ backgroundColor: 'var(--ok)' }} /> Cache Read</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 inline-block" style={{ backgroundColor: 'var(--warn)' }} /> Cache Write</span>
+            </div>
+          </div>
+
+          <div className="w-full h-60">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--rule)" vertical={false} />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--ink-2)' }} angle={-12} textAnchor="end" />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--ink-2)' }} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--paper-raised)',
+                    border: '1px solid var(--rule)',
+                    fontSize: '12px',
+                  }}
+                />
+                <Bar dataKey="input" stackId="tok" fill="var(--accent)" name="Input" />
+                <Bar dataKey="output" stackId="tok" fill="var(--danger)" name="Output" />
+                <Bar dataKey="cacheRead" stackId="tok" fill="var(--ok)" name="Cache Read" />
+                <Bar dataKey="cacheWrite" stackId="tok" fill="var(--warn)" name="Cache Write" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+      )}
 
       {/* Onboarding, Phase Start & Task Attribution Ledger */}
       <section className="p-5 sdd-surface">
